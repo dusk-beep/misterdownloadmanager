@@ -22,8 +22,8 @@ export const JDK_MAX = 24;
 
 /** The Gradle the project is built with, and the SHA-256 services.gradle.org publishes for it. */
 export const GRADLE = {
-  version: "8.14.3",
-  sha256: "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531",
+  version: "9.9.3",
+  sha256: "4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b",
 };
 
 /** Every ABI a release carries, and Rust's name for each. */

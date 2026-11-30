@@ -116,7 +116,7 @@ android {
     namespace = "com.misterdownloadmanager.android"
     compileSdk = 36
     // The NDK cargo-ndk builds libmdm.so with; AGP strips the libraries with its tools.
-    ndkVersion = "28.2.13676358"
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = "com.misterdownloadmanager.android"
