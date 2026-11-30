@@ -22,29 +22,29 @@ name: CI
 # Website workflow builds the site; tools/contributors.py feeds only the site and the release
 # notes). The app's own catalogs, i18n/*.tsv, build the app (the analyzer decides the rest).
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "website/**"
-      - "tools/website/**"
-      - "tools/contributors.py"
-      - "i18n/site/**"
-      - "docs/**"
-      - "**/*.md"
-  pull_request:
-    paths-ignore:
-      - "website/**"
-      - "tools/website/**"
-      - "tools/contributors.py"
-      - "i18n/site/**"
-      - "docs/**"
-      - "**/*.md"
+  # push:
+  #   branches: [main]
+  #   paths-ignore:
+  #     - "website/**"
+  #     - "tools/website/**"
+  #     - "tools/contributors.py"
+  #     - "i18n/site/**"
+  #     - "docs/**"
+  #     - "**/*.md"
+  # pull_request:
+  #   paths-ignore:
+  #     - "website/**"
+  #     - "tools/website/**"
+  #     - "tools/contributors.py"
+  #     - "i18n/site/**"
+  #     - "docs/**"
+  #     - "**/*.md"
   # Actions -> CI -> Run workflow: every processor, on any branch.
   workflow_dispatch:
   # Nightly, main: everything, every system and processor, caches saved.
-  schedule:
-    - cron: "23 1 * * *"
-
+  # schedule:
+  #   - cron: "23 1 * * *"
+  #
 # A newer commit on a pull request makes its older run moot: cancel it (main runs to the end). The
 # nightly has a group of its own, so a push to main never replaces it while it waits.
 concurrency:

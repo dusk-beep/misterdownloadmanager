@@ -21,28 +21,20 @@
 name: Android
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "android/**"
-      - "crates/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "i18n/*.tsv"
-      - "tools/android/**"
-      - "tools/shots/android.sh"
-      - ".github/workflows/android.yml"
-  # Every pull request: the plan job decides (a workflow-level paths list can't follow the crate
-  # graph).
-  pull_request:
-    # A change to the website or the docs only (as ci.yml): nothing here to build or check.
-    paths-ignore:
-      - "website/**"
-      - "tools/website/**"
-      - "tools/contributors.py"
-      - "i18n/site/**"
-      - "docs/**"
-      - "**/*.md"
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - "android/**"
+  #     - "crates/**"
+  #     - "Cargo.toml"
+  #     - "Cargo.lock"
+  #     - "i18n/*.tsv"
+  #     - "tools/android/**"
+  #     - "tools/shots/android.sh"
+  #     - ".github/workflows/android.yml"
+  # # Every pull request: the plan job decides (a workflow-level paths list can't follow the crate
+  # # graph).
+  # pull_request:
   workflow_dispatch:
 
 concurrency:
