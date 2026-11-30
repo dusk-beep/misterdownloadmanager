@@ -68,6 +68,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="http" />
                 <data android:scheme="https" />
+                <data android:host="*" />
                 <data android:mimeType="*/*" />
             </intent-filter>
             <!-- A web page's link (no type), with MDM picked as the browser or set as the default
