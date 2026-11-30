@@ -425,6 +425,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
     private class Client(private val tab: BrowserTab) : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val u = request.url
+            if (isBlockedSite(u)) return true
             return when (u.scheme?.lowercase()) {
                 "http", "https" -> {
                     if (!request.isForMainFrame) return false
@@ -482,7 +483,16 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val address = request.url.toString()
-            if (request.isForMainFrame) return null
+            if (request.isForMainFrame) {
+              if (isBlockedSite(request.url)) {
+                  return WebResourceResponse(
+                      "text/plain",
+                      "utf-8",
+                      ByteArrayInputStream(ByteArray(0)),
+                  )
+              }
+              return null
+            }
             tab.requests.incrementAndGet()
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"] ?: ""
             if (isMedia(address, accept) && tab.media.add(address)) {
@@ -578,6 +588,31 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
 
     companion object {
         const val NONE = """{"css":"","generic":false,"exceptions":[]}"""
+        private val BLOCKED_SITES = setOf(
+          "example.com",
+          "reddit.com",
+          "twitter.com",
+          "discord.com",
+          "discord.gg",
+          "lobste.rs",
+          "apkvision.org",
+          "ziperto.com",
+          "yts.gg",
+          "yts.mx",
+          "cs.rin.ru",
+          "gamebounty.st",
+          "github.com",
+          "fdroid.org",
+          "hn.algolia.com",
+          "apkmirror.org",
+          "recompa.app",
+          "nxbrew.net",
+        )
+
+        private fun isBlockedSite(uri: Uri): Boolean {
+            val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
+            return BLOCKED_SITES.any { host == it || host.endsWith(".$it") }
+        }
 
         /** A video's or a stream's address (or a request asking for one). */
         fun isMedia(url: String, accept: String): Boolean {

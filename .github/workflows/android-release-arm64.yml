@@ -1,0 +1,290 @@
+name: Android ARM64 Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version name (empty uses Cargo.toml)"
+        type: string
+        default: ""
+
+concurrency:
+  group: android-arm64-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NDK_VERSION: "28.2.13676358"
+  GRADLE_VERSION: "8.14.3"
+  CARGO_NDK_VERSION: "4.1.2"
+  ANDROID_ABI: arm64-v8a
+
+jobs:
+  # Build native libraries for both editions, ARM64 only.
+  native:
+    name: Native (${{ matrix.edition }}, ARM64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - edition: play
+            task: cargoBuildPlay
+            triple: aarch64-linux-android
+          - edition: full
+            task: cargoBuildFull
+            triple: aarch64-linux-android
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      
+      - name: Rust for Android
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add ${{ matrix.triple }}
+
+      - name: Cache cargo-ndk
+        id: cargo-ndk
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-ndk
+          key: cargo-ndk-${{ env.CARGO_NDK_VERSION }}-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml') }}
+
+      - name: Install cargo-ndk
+        if: steps.cargo-ndk.outputs.cache-hit != 'true'
+        run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+
+      - name: Verify cargo-ndk
+        run: cargo ndk --version
+
+      
+      - name: Configure Rust target directory
+        run: |
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo" >> "$GITHUB_ENV"
+
+          mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rust-target"
+
+          ln -s "$RUNNER_TEMP/rust-target" \
+            "$RUNNER_TEMP/cargo/android-${{ matrix.edition }}"
+
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+
+      # The host's libraries for the desktop build of mdm-app (its tests, below) and CMake and
+      # libclang for BoringSSL, built from source for Android too; ffprobe for the smoke test's
+      # look at the video it downloads.
+      - name: Linux libraries
+        timeout-minutes: 20
+        run: |
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-mdm-ci >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev cmake libclang-dev ffmpeg
+
+
+      - name: Restore Rust cache
+        id: rust-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ runner.temp }}/rust-target
+          key: android-release-arm64-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          restore-keys: |
+            android-release-arm64-
+
+      - name: Build native library
+        run: |
+          node tools/android/build-android.mjs \
+            ${{ matrix.task }} \
+            -Pmdm.abis=$ANDROID_ABI \
+            -Pmdm.cargoProfile=release \
+            --no-daemon \
+            --console=plain
+
+          so="android/app/build/generated/rust/${{ matrix.edition }}/$ANDROID_ABI/libmdm.so"
+          test -s "$so"
+          ls -lh "$(dirname "$so")"
+
+      - name: Save Rust cache
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ runner.temp }}/rust-target
+          key: rust-arm64-${{ matrix.edition }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.edition }}-arm64
+          path: android/app/build/generated/rust/${{ matrix.edition }}/arm64-v8a/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Assemble the release from the two prebuilt native libraries.
+  package:
+    name: Build and sign ARM64 APK
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      # MDM's own ffmpeg for the emulator's ABI (cached by its recipe; built when it changed).
+      - uses: ./.github/actions/ffmpeg-android
+        with:
+          abis: arm64-v8a
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          path: ${{ runner.temp }}/artifacts
+
+      - name: Prepare native libraries
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/native/play/arm64-v8a"
+          mkdir -p "$RUNNER_TEMP/native/full/arm64-v8a"
+
+          cp -a "$RUNNER_TEMP/artifacts/native-play-arm64/." \
+            "$RUNNER_TEMP/native/play/arm64-v8a/"
+
+          cp -a "$RUNNER_TEMP/artifacts/native-full-arm64/." \
+            "$RUNNER_TEMP/native/full/arm64-v8a/"
+
+          test -s "$RUNNER_TEMP/native/play/arm64-v8a/libmdm.so"
+          test -s "$RUNNER_TEMP/native/full/arm64-v8a/libmdm.so"
+
+      - name: Build unsigned release
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$VERSION_NAME" ] &&
+             ! printf '%s' "$VERSION_NAME" |
+             grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "Invalid version name: $VERSION_NAME" >&2
+            exit 1
+          fi
+
+          args=(
+            release
+            --unsigned
+            --abis arm64-v8a
+            --native "$RUNNER_TEMP/native"
+            --out "$RUNNER_TEMP/release"
+          )
+
+          if [ -n "$VERSION_NAME" ]; then
+            args+=(--version-name "$VERSION_NAME")
+          fi
+
+          node tools/android/build-android.mjs "${args[@]}"
+
+      # Sign only the full ARM64 APK.
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          : "${KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE secret}"
+          : "${STORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD secret}"
+          : "${KEY_ALIAS:?Missing ANDROID_KEY_ALIAS secret}"
+          : "${KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD secret}"
+
+          keystore="$RUNNER_TEMP/release.jks"
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+
+          tools=$(find "$ANDROID_HOME/build-tools" \
+            -mindepth 1 -maxdepth 1 -type d |
+            sort -V | tail -n 1)
+
+          apk=$(find "$RUNNER_TEMP/release" -maxdepth 1 \
+            -name 'MisterDownloadManager-*-android-arm64-v8a-unsigned.apk' \
+            -print -quit)
+
+          test -n "$apk"
+          test -s "$keystore"
+
+          signed="${apk%-unsigned.apk}.apk"
+
+          "$tools/apksigner" sign \
+            --ks "$keystore" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$signed" \
+            "$apk"
+
+          "$tools/apksigner" verify --verbose --print-certs "$signed"
+
+          rm -f "$keystore"
+
+          echo "Signed APK:"
+          ls -lh "$signed"
+
+          sha256sum "$signed" > "$signed.sha256"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MisterDownloadManager-ARM64-signed
+          path: |
+            ${{ runner.temp }}/release/*-android-arm64-v8a.apk
+            ${{ runner.temp }}/release/*-android-arm64-v8a.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
