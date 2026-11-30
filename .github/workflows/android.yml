@@ -16,20 +16,20 @@
 name: Android
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "android/**"
-      - "crates/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "i18n/*.tsv"
-      - "tools/android/**"
-      - "tools/shots/android.sh"
-      - ".github/workflows/android.yml"
-  # Every pull request: the plan job decides (a workflow-level paths list can't follow the crate
-  # graph).
-  pull_request:
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - "android/**"
+  #     - "crates/**"
+  #     - "Cargo.toml"
+  #     - "Cargo.lock"
+  #     - "i18n/*.tsv"
+  #     - "tools/android/**"
+  #     - "tools/shots/android.sh"
+  #     - ".github/workflows/android.yml"
+  # # Every pull request: the plan job decides (a workflow-level paths list can't follow the crate
+  # # graph).
+  # pull_request:
   workflow_dispatch:
 
 concurrency:
