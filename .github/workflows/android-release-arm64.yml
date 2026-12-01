@@ -99,10 +99,9 @@ jobs:
 
       - name: Configure bindgen for Android
         run: |
-          NDK="$ANDROID_NDK_HOME"
-          SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
 
-          echo "BINDGEN_EXTRA_CLANG_ARGS_AARCH64_LINUX_ANDROID=--target=aarch64-linux-android${ANDROID_API_LEVEL} --sysroot=$SYSROOT" >> "$GITHUB_ENV"
+          echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=aarch64-linux-android${ANDROID_API_LEVEL} --sysroot=$SYSROOT" >> "$GITHUB_ENV"
 
       - name: Restore Cargo dependencies
         id: cargo-deps
