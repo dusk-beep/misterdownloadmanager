@@ -98,3 +98,22 @@ updates:
       website-security:
         applies-to: security-updates
         update-types: [minor, patch]
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Dependencies
+    labels: [dependencies]
+    groups:
+      android:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      android-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
