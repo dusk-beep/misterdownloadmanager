@@ -225,8 +225,8 @@ kotlin {
 dependencies {
     // The activity the app draws in (android-activity's `game-activity` backend): its version is
     // the one android-activity supports (its README).
-    implementation("androidx.games:games-activity:4.4.0")
-    implementation("androidx.appcompat:appcompat:1.7.1")
+    implementation("androidx.games:games-activity:4.4.2")
+    implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.core:core-ktx:1.17.0")
     // The phone's browser (BrowserActivity): WebView's newer calls where the phone's WebView has
     // them (private tabs' own profile, the cosmetic filter's document-start script, dark pages).
