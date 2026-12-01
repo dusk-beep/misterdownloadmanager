@@ -100,8 +100,19 @@ jobs:
       - name: Configure bindgen for Android
         run: |
           SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          NDK_TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
 
-          echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=aarch64-linux-android${ANDROID_API_LEVEL} --sysroot=$SYSROOT" >> "$GITHUB_ENV"
+          # 1. Force bindgen to use the NDK's clang and libclang instead of the system ones
+          echo "LIBCLANG_PATH=$NDK_TOOLCHAIN/lib" >> "$GITHUB_ENV"
+          echo "CLANG_PATH=$NDK_TOOLCHAIN/bin/clang" >> "$GITHUB_ENV"
+          
+          # 2. NDK r28+ requires __ANDROID_API__ to be defined if an unversioned target triple is used.
+          # We inject -D__ANDROID_API__ to bypass the strict check in sys/cdefs.h.
+          BINDGEN_ARGS="--target=aarch64-linux-android${ANDROID_API_LEVEL} --sysroot=$SYSROOT -D__ANDROID_API__=${ANDROID_API_LEVEL}"
+          
+          # 3. Set both the generic and target-specific bindgen variables
+          echo "BINDGEN_EXTRA_CLANG_ARGS=$BINDGEN_ARGS" >> "$GITHUB_ENV"
+          echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=$BINDGEN_ARGS" >> "$GITHUB_ENV"
 
       - name: Restore Cargo dependencies
         id: cargo-deps
