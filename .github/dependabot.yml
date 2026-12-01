@@ -117,3 +117,4 @@ updates:
       android-security:
         applies-to: security-updates
         update-types: [minor, patch]
+
