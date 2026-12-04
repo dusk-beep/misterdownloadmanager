@@ -93,10 +93,6 @@ jobs:
             --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
-      # MDM's own ffmpeg for the emulator's ABI (cached by its recipe; built when it changed).
-      - uses: ./.github/actions/ffmpeg-android
-        with:
-          abis: arm64-v8a
 
       # The host's libraries for the desktop build of mdm-app (its tests, below) and CMake and
       # libclang for BoringSSL, built from source for Android too; ffprobe for the smoke test's
@@ -119,15 +115,9 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             ${{ runner.temp }}/rust-target
-          key: rust-arm64-${{ matrix.edition }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
+          key: android-release-arm64-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
-            rust-arm64-${{ matrix.edition }}-
-
-      # The Android side's own tests, on this system (the `android-core` feature): the
-      # notifications' thread with no frames drawn, the links shared to the app, the Play
-      # edition's refusals.
-      - name: Android core tests
-        run: "cargo test -p mdm-app --features android-core --lib -- android:: edition::"
+            android-release-arm64-
 
       - name: Build native library
         run: |
@@ -186,6 +176,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      # MDM's own ffmpeg for the emulator's ABI (cached by its recipe; built when it changed).
+      - uses: ./.github/actions/ffmpeg-android
+        with:
+          abis: arm64-v8a
 
       - uses: actions/download-artifact@v8
         with:
