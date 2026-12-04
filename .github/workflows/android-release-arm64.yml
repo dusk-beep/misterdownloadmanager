@@ -93,10 +93,22 @@ jobs:
             --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
-      - name: Linux packages
+      # MDM's own ffmpeg for the emulator's ABI (cached by its recipe; built when it changed).
+      - uses: ./.github/actions/ffmpeg-android
+        with:
+          abis: arm64-v8a
+
+      # The host's libraries for the desktop build of mdm-app (its tests, below) and CMake and
+      # libclang for BoringSSL, built from source for Android too; ffprobe for the smoke test's
+      # look at the video it downloads.
+      - name: Linux libraries
+        timeout-minutes: 20
         run: |
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-mdm-ci >/dev/null
           sudo apt-get update
-          sudo apt-get install -y cmake libclang-dev
+          sudo apt-get install -y libgtk-3-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev cmake libclang-dev ffmpeg
+
 
       - name: Restore Rust cache
         id: rust-cache
@@ -110,6 +122,12 @@ jobs:
           key: rust-arm64-${{ matrix.edition }}-${{ hashFiles('Cargo.lock', 'Cargo.toml', 'rust-toolchain.toml') }}
           restore-keys: |
             rust-arm64-${{ matrix.edition }}-
+
+      # The Android side's own tests, on this system (the `android-core` feature): the
+      # notifications' thread with no frames drawn, the links shared to the app, the Play
+      # edition's refusals.
+      - name: Android core tests
+        run: "cargo test -p mdm-app --features android-core --lib -- android:: edition::"
 
       - name: Build native library
         run: |
